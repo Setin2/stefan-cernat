@@ -17,6 +17,13 @@ describe("Fruit Rush", () => {
     beforeEach(() => window.localStorage.clear());
     afterEach(() => jest.restoreAllMocks());
 
+    it("leaves no loose fruit parts in the world, only the finished fruit templates", async () => {
+        // Regression: the orange's unused stem was left standing on its own at the world origin.
+        const { scene } = await setup();
+        const parts = scene.meshes.filter((mesh) => /^fruit-rush-.+-(body|neck|stem|leaf)$/.test(mesh.name));
+        expect(parts.map((mesh) => mesh.name)).toEqual([]);
+    });
+
     it("starts throwing fruit when PLAY is shot", async () => {
         const { shoot, advance, fruitInFlight, soundsPlayed } = await setup();
         advance(2);

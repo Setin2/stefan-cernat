@@ -176,6 +176,35 @@ describe("prepareLooseBodies", () => {
         expect(body.position.x).toBeCloseTo(30);
     });
 
+    it("keeps the mesh with a sleeping body that something knocks awake mid-step", () => {
+        // cannon.js wakes a body that's hit before it calls the game's sync for that step, so the
+        // body is synced (and its mesh moved) in the same step it starts moving.
+        const { scene, brick, prepare } = setup();
+        prepare();
+        const body = brick.physicsImpostor!.physicsBody as CANNON.Body;
+        body.sleep();
+        // A fast box heading straight for the sleeping brick.
+        const ball = BABYLON.MeshBuilder.CreateBox("ball", { size: 1 }, scene);
+        ball.position.set(-12, 0.5, 0);
+        ball.physicsImpostor = new BABYLON.PhysicsImpostor(ball, BABYLON.PhysicsImpostor.BoxImpostor, { mass: 5, restitution: 0 }, scene);
+        ball.physicsImpostor.setLinearVelocity(new BABYLON.Vector3(60, 0, 0));
+
+        // After every sub-step (this listener runs after the game's), an awake body's mesh is
+        // where the body is.
+        let woke = false;
+        const gaps: number[] = [];
+        getCannonWorld(scene).addEventListener("postStep", () => {
+            if (body.sleepState !== 2) {
+                woke = true;
+                gaps.push(Math.abs(brick.position.x - body.position.x));
+            }
+        });
+        runPhysics(scene, 40 / 60);
+        expect(woke).toBe(true);
+        expect(Math.max(...gaps)).toBeLessThan(1e-4);
+        expect(body.position.x).toBeGreaterThan(0.5);
+    });
+
     it("leaves no step listeners behind when a body is removed", () => {
         const { brick, listeners, prepare } = setup();
         const before = listeners();

@@ -353,9 +353,12 @@ function createFruitTemplates(scene: BABYLON.Scene): Record<FruitKind, BABYLON.M
     const pearBody = colored(BABYLON.MeshBuilder.CreateSphere("fruit-rush-pear-body", { diameter: 1, segments: 12 }, scene), COLORS.pear);
     const pearNeck = colored(BABYLON.MeshBuilder.CreateSphere("fruit-rush-pear-neck", { diameter: 0.65, segments: 10 }, scene), COLORS.pear);
     pearNeck.position.y = 0.5;
+    // An orange has a leaf but no stem: the stem is removed, or it would stay in the world on its own.
+    const [orangeStem, orangeLeaf] = stemAndLeaf("fruit-rush-orange", 0.45);
+    orangeStem.dispose();
     return {
         apple: build("fruit-rush-apple", apple("fruit-rush-apple", COLORS.apple), material),
-        orange: build("fruit-rush-orange", [orangeBody, ...stemAndLeaf("fruit-rush-orange", 0.45).slice(1)], material),
+        orange: build("fruit-rush-orange", [orangeBody, orangeLeaf], material),
         pear: build("fruit-rush-pear", [pearBody, pearNeck, ...stemAndLeaf("fruit-rush-pear", 0.78)], material),
         golden: build("fruit-rush-golden", apple("fruit-rush-golden", COLORS.golden), golden),
     };
