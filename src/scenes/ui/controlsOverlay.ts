@@ -5,7 +5,7 @@ import { setSoundMuted } from "../audio/soundBoard";
 import { prefersTouch } from "./device";
 import { NARROW_LAYOUT, UI, createCard, createKeycap, createRow, createSpacer, createText, refreshWhenFontLoaded, type GuiModule, isNarrowScreen } from "./style";
 
-/** The help card hides itself after this long on first load. */
+/** The help card hides itself this long after the game first appears. */
 const AUTO_DISMISS_MS = 10000;
 
 /**
@@ -17,6 +17,8 @@ export class ControlOverlay {
     private panel: Rectangle | null = null;
     private hint: ControlHint | null = null;
     private dismissTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Waits for the first frame, to start the dismiss timer then. */
+    private dismissStart: BABYLON.Nullable<BABYLON.Observer<BABYLON.Scene>> = null;
     private muted = false;
 
     private readonly handleHotkeys = (event: KeyboardEvent) => {
@@ -57,7 +59,13 @@ export class ControlOverlay {
         this.updateHint();
 
         window.addEventListener("keydown", this.handleHotkeys);
-        this.dismissTimer = setTimeout(() => this.hide(), AUTO_DISMISS_MS);
+        // The card is built while the loading screen is still up, and warming up the shaders can
+        // keep it up for several seconds more. So the time counts from the first frame the player
+        // sees, or a slow machine could hide the card before it was ever on screen.
+        this.dismissStart = this.scene.onAfterRenderObservable.addOnce(() => {
+            this.dismissStart = null;
+            this.dismissTimer = setTimeout(() => this.hide(), AUTO_DISMISS_MS);
+        });
     }
 
     public dispose(): void {
@@ -101,6 +109,8 @@ export class ControlOverlay {
     }
 
     private clearDismissTimer(): void {
+        this.scene.onAfterRenderObservable.remove(this.dismissStart);
+        this.dismissStart = null;
         if (this.dismissTimer) {
             clearTimeout(this.dismissTimer);
             this.dismissTimer = null;
