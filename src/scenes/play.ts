@@ -135,7 +135,9 @@ export default class Play extends Node {
             this.toyTank = createToyTank(this.scene, this.tank);
         } catch (error) {
             console.error("Toy tank creation failed", error);
-            this.toyTank?.root.dispose();
+            // this.toyTank is only set once the model is finished, so find the half-built one
+            // by name: otherwise its pieces stay on the tank, and ground contact tilts them.
+            this.scene.getTransformNodeByName("toy-tank-root")?.dispose();
             this.toyTank = null;
         }
     }

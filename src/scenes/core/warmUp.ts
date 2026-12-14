@@ -28,7 +28,9 @@ export async function warmUpShaders(scene: BABYLON.Scene, onProgress?: (fraction
     }
 
     const tasks: Promise<unknown>[] = [];
-    const casters: BABYLON.AbstractMesh[] = [];
+    // Babylon draws a mesh with instances or thin instances using a different shader (instanced),
+    // so each mesh gets compiled the way it will be drawn.
+    const casters = { single: [] as BABYLON.AbstractMesh[], instanced: [] as BABYLON.AbstractMesh[] };
     for (const mesh of scene.meshes) {
         if (!(mesh instanceof BABYLON.Mesh) || !mesh.isEnabled() || !mesh.material || mesh.getTotalVertices() === 0) {
             continue;
@@ -38,14 +40,14 @@ export async function warmUpShaders(scene: BABYLON.Scene, onProgress?: (fraction
         if (!mesh.isVisible && !hasInstances) {
             continue;
         }
-        casters.push(mesh);
+        (hasInstances ? casters.instanced : casters.single).push(mesh);
         const material = mesh.material;
         // Babylon can't compile these up front correctly (per-instance attributes like the tread
         // prints' fading colours are left out), so they compile when first drawn, as before.
         if (material instanceof BABYLON.MultiMaterial || hasPerInstanceAttributes(mesh)) {
             continue;
         }
-        tasks.push(material.forceCompilationAsync(mesh, { useInstances: mesh.instances.length > 0 }).catch(() => undefined));
+        tasks.push(material.forceCompilationAsync(mesh, { useInstances: hasInstances }).catch(() => undefined));
     }
 
     // The shadow map's own (depth) shaders, for everything that may cast a shadow at some point.
@@ -55,11 +57,16 @@ export async function warmUpShaders(scene: BABYLON.Scene, onProgress?: (fraction
         if (!generator || !shadowMap) {
             continue;
         }
+        // The shadow map takes its meshes from the render list when the compile starts, so each
+        // group gets its turn in it and the list is put back straight away.
         const renderList = shadowMap.renderList;
-        shadowMap.renderList = casters;
-        tasks.push(generator.forceCompilationAsync().catch(() => undefined).then(() => {
-            shadowMap.renderList = renderList;
-        }));
+        for (const [meshes, useInstances] of [[casters.single, false], [casters.instanced, true]] as const) {
+            if (meshes.length) {
+                shadowMap.renderList = meshes;
+                tasks.push(generator.forceCompilationAsync({ useInstances }).catch(() => undefined));
+            }
+        }
+        shadowMap.renderList = renderList;
     }
 
     let done = 0;

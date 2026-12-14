@@ -147,6 +147,8 @@ function createMaterials(scene: BABYLON.Scene) {
         createToyMaterial(scene, `work-${name}`, hex, { roughness, clearCoat, metallic });
     const core = toy("core", PALETTE.core, 0.2, 0.9);
     core.emissiveColor = BABYLON.Color3.FromHexString(PALETTE.core).toLinearSpace().scale(0.35);
+    // Changes colour with the trading game's signal (see core/performance.ts).
+    core.metadata = { ...(core.metadata ?? {}), keepUnfrozen: true };
     return {
         navy: toy("navy", PALETTE.navy),
         navyLight: toy("navy-light", PALETTE.navyLight, 0.5, 0.2),
@@ -569,6 +571,8 @@ function createTicker(scene: BABYLON.Scene, width: number, height: number): { me
     material.disableLighting = true;
     material.emissiveTexture = texture;
     material.diffuseColor = BABYLON.Color3.Black();
+    // Scrolls (the texture's uOffset, see core/performance.ts).
+    material.metadata = { keepUnfrozen: true };
     const mesh = BABYLON.MeshBuilder.CreatePlane("work-ticker", { width, height }, scene);
     mesh.material = material;
     mesh.isPickable = false;

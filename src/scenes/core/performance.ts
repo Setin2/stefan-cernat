@@ -22,8 +22,13 @@ export function optimizeScene(scene: BABYLON.Scene, tank: BABYLON.AbstractMesh):
     // pre-pass (the clouds): that pass has a shader of its own, which then never gets made, and
     // they render black. Materials created later (the minigames, shots) get it after their first
     // frame, once all their settings are in.
+    //
+    // Babylon also counts this setting as freezing the material: from then on it stops sending
+    // the material's colours and texture offsets to the GPU. Builders opt a material out with
+    // `material.metadata = { keepUnfrozen: true }` when they change those after load (the trading
+    // game's core changes colour, the ticker scrolls), like meshes they animate.
     const checkOnce = (material: BABYLON.Material) => {
-        if (!material.needDepthPrePass) {
+        if (!material.needDepthPrePass && !material.metadata?.keepUnfrozen) {
             material.checkReadyOnlyOnce = true;
         }
     };
