@@ -47,7 +47,11 @@ function showPrompt(label: string, url: string): void {
         prompt.className = "link-prompt";
         prompt.target = "_blank";
         prompt.rel = "noopener noreferrer";
-        prompt.addEventListener("click", () => hidePrompt());
+        prompt.addEventListener("click", () => {
+            hidePrompt();
+            // Clicking the button took focus off the game, whose keys only work on the canvas.
+            document.getElementById("renderCanvas")?.focus({ preventScroll: true });
+        });
         document.body.appendChild(prompt);
     }
     prompt.href = url;

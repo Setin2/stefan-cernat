@@ -10,6 +10,8 @@ type CannonWorld = {
     bodies: { aabbNeedsUpdate: boolean }[];
     dt: number;
     narrowphase: { createFrictionEquationsFromContact: (contact: unknown, out: FrictionEquation[]) => boolean };
+    addEventListener: (type: string, listener: () => void) => void;
+    removeEventListener: (type: string, listener: () => void) => void;
 };
 type CannonPlugin = {
     world?: CannonWorld;
@@ -207,18 +209,23 @@ export function createTankBody(scene: BABYLON.Scene, tank: BABYLON.AbstractMesh)
  * Loose objects also land on and bump into the ramps here (the tank rides them instead).
  */
 export function prepareLooseBodies(scene: BABYLON.Scene, tank: BABYLON.AbstractMesh): void {
+    const world = (getPhysics(scene)?.getPhysicsPlugin() as unknown as CannonPlugin | undefined)?.world;
     for (const impostor of getPhysics(scene)?.getImpostors() ?? []) {
-        const body = impostor.physicsBody as { sleepState?: number } | null;
-        if (!body || impostor.mass === 0 || impostor.object === tank) {
+        if (!impostor.physicsBody || impostor.mass === 0 || impostor.object === tank) {
             continue;
         }
         collideWithRamps(impostor);
         const beforeStep = impostor.beforeStep;
         const afterStep = impostor.afterStep;
-        // The two always run as a pair (a body can fall asleep during the step).
+        // The two always run as a pair (a body can fall asleep during the step). The body is
+        // looked up each time, since Babylon makes a new one when the impostor is rebuilt.
+        // Every body is synced at least once, even asleep: that first sync is what puts it where
+        // its mesh is (bricks are built in their wall's local space and start asleep).
         let synced = false;
+        let placed = false;
         impostor.beforeStep = () => {
-            synced = body.sleepState !== SLEEPING;
+            synced = !placed || (impostor.physicsBody as { sleepState?: number } | null)?.sleepState !== SLEEPING;
+            placed = true;
             if (synced) {
                 beforeStep();
             }
@@ -228,5 +235,14 @@ export function prepareLooseBodies(scene: BABYLON.Scene, tank: BABYLON.AbstractM
                 afterStep();
             }
         };
+        // Babylon handed the original two to cannon.js when it made the body, and cannon.js calls
+        // those, not the impostor's properties: swap them there too. Babylon removes the new ones
+        // when the body goes away, since it removes whatever the properties hold.
+        if (world) {
+            world.removeEventListener("preStep", beforeStep);
+            world.removeEventListener("postStep", afterStep);
+            world.addEventListener("preStep", impostor.beforeStep);
+            world.addEventListener("postStep", impostor.afterStep);
+        }
     }
 }

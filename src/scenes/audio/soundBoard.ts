@@ -78,6 +78,24 @@ export class SoundBoard {
             window.addEventListener(type, unlock);
         }
 
+        // The game stops while its tab is hidden (see GameRuntime), so nothing would turn the
+        // engine hum down: pause all sound with it, and carry on when the tab is back.
+        let pausedWhileHidden = false;
+        const pauseWhileHidden = () => {
+            const context = this.context;
+            if (!context) {
+                return;
+            }
+            if (document.hidden && context.state === "running") {
+                pausedWhileHidden = true;
+                void context.suspend().catch(() => undefined);
+            } else if (!document.hidden && pausedWhileHidden) {
+                pausedWhileHidden = false;
+                void context.resume().catch(() => undefined);
+            }
+        };
+        document.addEventListener("visibilitychange", pauseWhileHidden);
+
         const observer = scene.onBeforeRenderObservable.add(() => {
             this.listener.copyFrom(this.tank.position);
             this.camera.getDirectionToRef(BABYLON.Axis.X, this.listenerRight);
@@ -86,6 +104,7 @@ export class SoundBoard {
             for (const type of UNLOCK_EVENTS) {
                 window.removeEventListener(type, unlock);
             }
+            document.removeEventListener("visibilitychange", pauseWhileHidden);
             scene.onBeforeRenderObservable.remove(observer);
             this.bus?.disconnect();
         });

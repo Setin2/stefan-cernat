@@ -2,6 +2,7 @@ import { Game } from "../src/index";
 
 /** The parts of index.html the plain version uses. */
 const PAGE = `
+    <canvas id="renderCanvas" tabindex="1"></canvas>
     <div id="statusOverlay"><button data-plain="open" id="open">Skip the game: plain version</button></div>
     <main id="plainVersion" class="plain">
         <h1>Stefan Cernat</h1>
@@ -38,5 +39,7 @@ describe("plain version", () => {
         expect(plain.classList.contains("is-open")).toBe(true);
         document.getElementById("plainBackButton")!.click();
         expect(plain.classList.contains("is-open")).toBe(false);
+        // Back in the game, its keys work straight away.
+        expect(document.activeElement).toBe(document.getElementById("renderCanvas"));
     });
 });

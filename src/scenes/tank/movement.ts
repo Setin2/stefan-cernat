@@ -51,7 +51,9 @@ export function initializeTankMovement(_this: TankContext, rotationSpeed: number
     _this.camera.setTarget(cameraFocusPoint);
     cameraTargetPosition.copyFrom(_this.camera.position);
 
-    _this.camera.inputs.removeByType("FreeCameraKeyboardMoveInput");
+    // The camera only follows the tank: none of its own controls (arrow keys, mouse drag, touch
+    // swipe, gamepad), which would turn it away from the view everything else is set up for.
+    _this.camera.inputs.clear();
 
     // Handle key down and key up events to update inputMap
     const handleKeyEvent = (evt: BABYLON.ActionEvent) => {

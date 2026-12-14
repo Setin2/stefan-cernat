@@ -25,9 +25,14 @@ describe("openLink", () => {
         expect(prompt.href).toBe("https://www.linkedin.com/in/stefan-cernat/");
         expect(prompt.target).toBe("_blank");
         expect(prompt.rel).toContain("noopener");
-        // Tapping it hides it again.
+        // Tapping it hides it again, and gives the game back its keys.
+        const canvas = document.body.appendChild(document.createElement("canvas"));
+        canvas.id = "renderCanvas";
+        canvas.tabIndex = 1;
         prompt.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         expect(prompt.hidden).toBe(true);
+        expect(document.activeElement).toBe(canvas);
+        canvas.remove();
     });
 
     it("goes away by itself after a while", () => {

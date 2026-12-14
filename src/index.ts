@@ -63,6 +63,8 @@ function setUpPlainVersion(): void {
             showPlainVersion(true);
         } else if (button?.dataset.plain === "close") {
             document.getElementById("plainVersion")?.classList.remove("is-open");
+            // The game's keys only work while the canvas has focus (see GameRuntime).
+            document.getElementById("renderCanvas")?.focus({ preventScroll: true });
         }
     });
 }

@@ -96,6 +96,7 @@ export class GameRuntime {
             this._setProgress(1, "Ready");
             this.sceneReady = true;
             this._hideStatus();
+            this._focusCanvas();
             this._syncRenderLoop();
         } catch (error) {
             console.error("Failed to finish scene initialization", error);
@@ -139,6 +140,17 @@ export class GameRuntime {
         this._hideRetryAction();
     }
 
+    /**
+     * Driving and firing (W/A/S/D, E) come from Babylon's keyboard events, which it only listens
+     * for on the canvas, and the canvas only gets focus when it's clicked. So it's focused once
+     * the game is ready, unless the player is already on something else (the plain version).
+     */
+    private _focusCanvas(): void {
+        if (!document.activeElement || document.activeElement === document.body) {
+            this.engine.getRenderingCanvas()?.focus({ preventScroll: true });
+        }
+    }
+
     private _getInitialStatusMessage(): string {
         if (window.matchMedia("(pointer: coarse)").matches) {
             return "Loading assets. Drive with the joystick at the bottom left and shoot with the FIRE button.";
@@ -160,7 +172,7 @@ export class GameRuntime {
     private _bindEvents(): void {
         window.addEventListener("resize", this._handleResize);
         document.addEventListener("visibilitychange", this._handleVisibilityChange);
-        window.addEventListener("beforeunload", this._handleBeforeUnload);
+        window.addEventListener("pagehide", this._handlePageHide);
         this.statusRetryButton?.addEventListener("click", this._handleRetryClick);
     }
 
@@ -188,10 +200,18 @@ export class GameRuntime {
         window.location.reload();
     };
 
-    private readonly _handleBeforeUnload = (): void => {
+    /**
+     * Cleans up when the page is thrown away. Not when the browser keeps it in its back/forward
+     * cache (`persisted`): pressing Back then shows it again exactly as it was, so the game must
+     * still be running. (`beforeunload` can't tell the two apart.)
+     */
+    private readonly _handlePageHide = (event: PageTransitionEvent): void => {
+        if (event.persisted) {
+            return;
+        }
         window.removeEventListener("resize", this._handleResize);
         document.removeEventListener("visibilitychange", this._handleVisibilityChange);
-        window.removeEventListener("beforeunload", this._handleBeforeUnload);
+        window.removeEventListener("pagehide", this._handlePageHide);
         this.statusRetryButton?.removeEventListener("click", this._handleRetryClick);
         this.engine.stopRenderLoop(this.renderScene);
         this.scene.dispose();

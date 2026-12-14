@@ -85,6 +85,13 @@ describe("driving", () => {
         expect(tank.position.y).toBeCloseTo(5.6, 1);
     });
 
+    it("gives the camera no controls of its own (keys, mouse drag, touch swipe)", () => {
+        // Regression: only the camera's arrow keys were removed, so dragging the mouse or swiping
+        // turned the camera away from the tank for good.
+        const { camera } = setup();
+        expect(Object.keys(camera.inputs.attached)).toEqual([]);
+    });
+
     it("keeps the camera following the tank", () => {
         const { context, camera, tank, advance } = setup();
         const offset = camera.position.subtract(tank.position);

@@ -1,7 +1,7 @@
 import * as BABYLON from "@babylonjs/core";
 
-import { createTankBody, enablePhysics } from "../../src/scenes/core/physics";
-import { addGround, createTestScene, getCannonWorld, runPhysics } from "../helpers/scene";
+import { createTankBody, enablePhysics, prepareLooseBodies } from "../../src/scenes/core/physics";
+import { addGround, CANNON, createTestScene, getCannonWorld, runPhysics } from "../helpers/scene";
 
 function createBrick(scene: BABYLON.Scene, x: number) {
     const brick = BABYLON.MeshBuilder.CreateBox(`brick-${x}`, { width: 4, height: 2, depth: 2 }, scene);
@@ -116,5 +116,72 @@ describe("createTankBody", () => {
         expect(tank.position.z + 6.9).toBeLessThan(12.5);
         // The barrel knocked the brick off its post.
         expect(brick.position.z).toBeGreaterThan(13.5);
+    });
+});
+
+describe("prepareLooseBodies", () => {
+    function setup() {
+        const { scene } = createTestScene({ physics: true });
+        addGround(scene);
+        enablePhysics(scene);
+        const tank = BABYLON.MeshBuilder.CreateBox("tank_holder", { size: 12 }, scene);
+        tank.position.set(100, 5.6, 100);
+        createTankBody(scene, tank);
+        const brick = createBrick(scene, 0);
+        const listeners = () => {
+            const all = (getCannonWorld(scene) as unknown as { _listeners: Record<string, unknown[]> })._listeners;
+            return { pre: all.preStep.length, post: all.postStep.length };
+        };
+        /** Like Play.onInitialize, then the first frame (while the game is loading). */
+        const prepare = () => {
+            prepareLooseBodies(scene, tank);
+            runPhysics(scene, 1 / 60);
+        };
+        return { scene, brick, listeners, prepare };
+    }
+
+    it("doesn't sync a sleeping body with its mesh", () => {
+        // Regression: the skip was set on the impostor, but cannon.js kept calling the functions
+        // Babylon had given it, so every sleeping brick was still synced on every step.
+        const { scene, brick, prepare } = setup();
+        prepare();
+        const body = brick.physicsImpostor!.physicsBody as CANNON.Body;
+        body.sleep();
+        // A synced body would be moved to its mesh before the step (and the mesh back after it).
+        brick.position.x = 30;
+        runPhysics(scene, 3 / 60);
+        expect(body.position.x).toBeCloseTo(0);
+        expect(brick.position.x).toBe(30);
+    });
+
+    it("still syncs a body that is awake", () => {
+        const { scene, brick, prepare } = setup();
+        prepare();
+        const body = brick.physicsImpostor!.physicsBody as CANNON.Body;
+        body.wakeUp();
+        body.velocity.set(10, 0, 0);
+        runPhysics(scene, 6 / 60);
+        expect(body.position.x).toBeGreaterThan(0.5);
+        expect(brick.position.x).toBeCloseTo(body.position.x);
+    });
+
+    it("still puts a body that starts asleep where its mesh is, on the first step", () => {
+        // Bricks are built in their wall's local space and start asleep; the first sync is what
+        // moves their bodies into the world.
+        const { brick, prepare } = setup();
+        const body = brick.physicsImpostor!.physicsBody as CANNON.Body;
+        body.sleep();
+        brick.position.x = 30;
+        prepare();
+        expect(body.position.x).toBeCloseTo(30);
+    });
+
+    it("leaves no step listeners behind when a body is removed", () => {
+        const { brick, listeners, prepare } = setup();
+        const before = listeners();
+        prepare();
+        expect(listeners()).toEqual(before);
+        brick.physicsImpostor!.dispose();
+        expect(listeners()).toEqual({ pre: before.pre - 1, post: before.post - 1 });
     });
 });
